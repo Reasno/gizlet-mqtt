@@ -1,6 +1,6 @@
 id = "io.gizlet.ha-mqtt"
 name = "Gizlet MQTT"
-version = "0.1.7"
+version = "0.1.8"
 kind = "service"
 description = "MQTT telemetry and remote sleep for Gizlet OS, with Home Assistant auto discovery enabled by default."
 subcategories = ["network"]

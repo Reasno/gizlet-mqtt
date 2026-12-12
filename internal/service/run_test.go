@@ -39,7 +39,7 @@ func TestMQTTIntegration(t *testing.T) {
 	put(t, filepath.Join(p.PowerSupplyDir, "battery", "type"), "Battery")
 	put(t, filepath.Join(p.PowerSupplyDir, "battery", "capacity"), "86")
 	put(t, filepath.Join(p.PowerSupplyDir, "battery", "status"), "Discharging")
-	put(t, filepath.Join(p.ProcDir, "uptime"), "1200.5 2000.0")
+	put(t, filepath.Join(p.ProcDir, "stat"), "btime 946684800\n")
 	c := DefaultConfig()
 	c.Broker, c.DeviceID = fmt.Sprintf("tcp://127.0.0.1:%d", port), "integration"
 	configPath := filepath.Join(t.TempDir(), "config.json")
@@ -85,6 +85,11 @@ func TestMQTTIntegration(t *testing.T) {
 	if !token.WaitTimeout(time.Second) || token.Error() != nil {
 		t.Fatal("removed Wi-Fi discovery setup failed")
 	}
+	retiredUptime := retiredUptimeDiscoveryTopic(c)
+	token = observer.Publish(retiredUptime, 1, true, `{"name":"Uptime"}`)
+	if !token.WaitTimeout(time.Second) || token.Error() != nil {
+		t.Fatal("removed uptime discovery setup failed")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, configPath, runtimeDir, "test", p) }()
@@ -127,15 +132,18 @@ func TestMQTTIntegration(t *testing.T) {
 	discovered := map[string]bool{}
 	retiredCleared := false
 	retiredWiFiCleared := false
+	retiredUptimeCleared := false
 	await(func(pub Publication) bool {
 		if pub.Topic == retired {
 			retiredCleared = len(pub.Payload) == 0
 		} else if pub.Topic == retiredWiFi {
 			retiredWiFiCleared = len(pub.Payload) == 0
+		} else if pub.Topic == retiredUptime {
+			retiredUptimeCleared = len(pub.Payload) == 0
 		} else if strings.HasSuffix(pub.Topic, "/config") {
 			discovered[pub.Topic] = true
 		}
-		return len(discovered) == len(Discovery(c, "test")) && retiredCleared && retiredWiFiCleared
+		return len(discovered) == len(Discovery(c, "test")) && retiredCleared && retiredWiFiCleared && retiredUptimeCleared
 	})
 	await(func(pub Publication) bool {
 		return pub.Topic == BaseTopic(c)+"/availability" && string(pub.Payload) == "online"
@@ -144,7 +152,7 @@ func TestMQTTIntegration(t *testing.T) {
 		var s State
 		return pub.Topic == BaseTopic(c)+"/state" && json.Unmarshal(pub.Payload, &s) == nil &&
 			s.Battery.Percent != nil && *s.Battery.Percent == 86 &&
-			s.Diagnostics.UptimeSeconds != nil && *s.Diagnostics.UptimeSeconds == 1200.5 &&
+			s.Diagnostics.BootTime != nil && *s.Diagnostics.BootTime == "2000-01-01T00:00:00Z" &&
 			s.Diagnostics.ServiceVersion == "test"
 	})
 	select {

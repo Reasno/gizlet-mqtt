@@ -104,6 +104,7 @@ impl Row {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
     pub rows: Vec<Row>,
+    pub password_set: bool,
     /// Seconds until it is read again.
     pub refresh: f64,
 }
@@ -205,7 +206,14 @@ impl Page {
             .and_then(Value::as_f64)
             .filter(|r| r.is_finite())
             .map_or(5.0, |r| r.clamp(1.0, 60.0));
-        Ok(Page { rows: out, refresh })
+        Ok(Page {
+            rows: out,
+            refresh,
+            password_set: page
+                .get("password_set")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        })
     }
 }
 
@@ -262,6 +270,11 @@ mod tests {
 
     #[test]
     fn refuses_what_it_cannot_show() {
+        assert!(
+            Page::parse(r#"{"password_set":true,"rows":[]}"#)
+                .unwrap()
+                .password_set
+        );
         assert!(Page::parse("nope").is_err());
         assert!(Page::parse(r#"{"rows":[{"type":"toggle","label":"x"}]}"#).is_err());
         assert_eq!(

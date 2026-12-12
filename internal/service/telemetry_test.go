@@ -78,17 +78,17 @@ func TestUnavailableTelemetry(t *testing.T) {
 	p := fixture(t)
 	s := Observe(p, DefaultConfig(), "", time.Now())
 	if s.Battery.Percent != nil || s.Battery.State != nil || s.Battery.ExternalPower != nil ||
-		s.Diagnostics.UptimeSeconds != nil || s.Diagnostics.CPUTemperature != nil {
+		s.Diagnostics.BootTime != nil || s.Diagnostics.CPUTemperature != nil {
 		t.Fatalf("missing data must be unknown: %+v", s)
 	}
 	put(t, filepath.Join(p.PowerSupplyDir, "battery", "type"), "Battery")
 	put(t, filepath.Join(p.PowerSupplyDir, "battery", "capacity"), "101")
 	put(t, filepath.Join(p.PowerSupplyDir, "battery", "status"), "Unknown")
-	put(t, filepath.Join(p.ProcDir, "uptime"), "NaN 10")
+	put(t, filepath.Join(p.ProcDir, "stat"), "btime NaN\n")
 	put(t, filepath.Join(p.ThermalDir, "thermal_zone0", "type"), "soc-thermal")
 	put(t, filepath.Join(p.ThermalDir, "thermal_zone0", "temp"), "Inf")
 	s = Observe(p, DefaultConfig(), "", time.Now())
-	if s.Battery.Percent != nil || s.Battery.State != nil || s.Diagnostics.UptimeSeconds != nil ||
+	if s.Battery.Percent != nil || s.Battery.State != nil || s.Diagnostics.BootTime != nil ||
 		s.Diagnostics.CPUTemperature != nil {
 		t.Fatalf("invalid measurements accepted: %+v", s)
 	}
@@ -100,7 +100,7 @@ func TestUnavailableTelemetry(t *testing.T) {
 
 func TestDeviceDiagnostics(t *testing.T) {
 	p := fixture(t)
-	put(t, filepath.Join(p.ProcDir, "uptime"), "1234.5 2000.0\n")
+	put(t, filepath.Join(p.ProcDir, "stat"), "cpu 100 200 300\nbtime 946684800\nprocesses 100\n")
 	for zone, kind := range map[string]string{"thermal_zone0": "soc-thermal", "thermal_zone1": "cpu-thermal", "thermal_zone2": "gpu-thermal"} {
 		put(t, filepath.Join(p.ThermalDir, zone, "type"), kind)
 		temp := "48181"
@@ -116,7 +116,7 @@ func TestDeviceDiagnostics(t *testing.T) {
 	put(t, p.LauncherRelease, "0.5.2\n")
 	s := Observe(p, DefaultConfig(), "", time.Now())
 	d := s.Diagnostics
-	if d.UptimeSeconds == nil || *d.UptimeSeconds != 1234.5 ||
+	if d.BootTime == nil || *d.BootTime != "2000-01-01T00:00:00Z" ||
 		d.CPUTemperature == nil || *d.CPUTemperature != 51 ||
 		d.OSName == nil || *d.OSName != "Example OS" ||
 		d.KernelVersion == nil || *d.KernelVersion != "7.1.2-gizlet" ||
@@ -129,7 +129,30 @@ func TestDeviceDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = Observe(p, DefaultConfig(), "", time.Now())
-	if s.ObservationAvailable || s.Diagnostics.UptimeSeconds == nil || s.Diagnostics.CPUTemperature == nil {
+	if s.ObservationAvailable || s.Diagnostics.BootTime == nil || s.Diagnostics.CPUTemperature == nil {
 		t.Fatalf("device telemetry coupled to app observation: %+v", s)
+	}
+}
+
+func TestBootTimeIsStableAndTracksReboot(t *testing.T) {
+	p := fixture(t)
+	put(t, filepath.Join(p.ProcDir, "stat"), "btime 946684800\n")
+	first := Observe(p, DefaultConfig(), "", time.Now())
+	later := Observe(p, DefaultConfig(), "", time.Now().Add(time.Hour))
+	if first.Diagnostics.BootTime == nil || later.Diagnostics.BootTime == nil ||
+		*first.Diagnostics.BootTime != *later.Diagnostics.BootTime {
+		t.Fatal("elapsed observation time changed the boot timestamp")
+	}
+	put(t, filepath.Join(p.ProcDir, "stat"), "btime 946771200\n")
+	rebooted := Observe(p, DefaultConfig(), "", time.Now())
+	if rebooted.Diagnostics.BootTime == nil || *rebooted.Diagnostics.BootTime != "2000-01-02T00:00:00Z" {
+		t.Fatal("new kernel boot time was not observed")
+	}
+	for _, text := range []string{"", "btime", "btime 0", "btime -1", "btime 1.5", "btime 253402300800"} {
+		put(t, filepath.Join(p.ProcDir, "stat"), text)
+		s := Observe(p, DefaultConfig(), "", time.Now())
+		if s.Diagnostics.BootTime != nil {
+			t.Fatalf("invalid kernel boot time accepted: %q", text)
+		}
 	}
 }

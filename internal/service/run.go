@@ -104,7 +104,7 @@ func Run(ctx context.Context, configPath, runtimeDir, version string, paths Path
 			}
 		}
 		// Empty retained messages withdraw entities no longer advertised.
-		for _, topic := range []string{retiredGameDiscoveryTopic(current), retiredWiFiDiscoveryTopic(current)} {
+		for _, topic := range []string{retiredGameDiscoveryTopic(current), retiredWiFiDiscoveryTopic(current), retiredUptimeDiscoveryTopic(current)} {
 			if err := wait(client.Publish(topic, 1, true, "")); err != nil {
 				log.Printf("Could not clear removed discovery: %v", err)
 			}

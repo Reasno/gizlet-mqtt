@@ -12,7 +12,11 @@ Copy the `.gzl` package to the handheld and install it as root. Substitute the d
 gizlet install ./ha-mqtt.gzl
 ```
 
-Open **Services → Gizlet MQTT → Open settings**. Enter your broker URL, and enter the username and password if the broker requires them. Set a device name and review the device ID. Each field is saved separately and applied by the running service. Choose **Start service** if it is stopped. Use **Running** and **Start at boot** on the Launcher’s service page to manage the background service.
+Open **Services → Gizlet MQTT → Open settings**. Enter the MQTT hostname or IP first, then review the port and TLS setting. Default ports are 1883 for plain MQTT and 8883 for TLS. Enter the username and password if required, set a device name and choose Home Assistant auto discovery. Fields save automatically; the page shows saving and saved states independently from MQTT connection status. Invalid input stays in the editor with an error.
+
+The password row shows whether a password is configured. Choose **Replace password** to enter a new one, or **Clear password** and confirm to remove it. Cancel keeps the saved password. The page never displays the saved password.
+
+**Advanced settings** contains the device ID, topic prefixes, CA certificate path, full broker URL and state topic. **Test connection** restarts the service with the saved configuration and waits for a fresh connection result. Choose **Start service** if it is stopped. Use **Running** and **Start at boot** on the Launcher’s service page to manage the background service.
 
 The service captures the current Gizlet profile's language when you open its settings. Open that page once per profile and again after changing the Launcher language. The background service uses the package's default name until it has received a language.
 
@@ -28,7 +32,7 @@ The default device ID derives from the board serial, machine ID or hostname. Set
 
 **HA auto discovery** (`ha_auto_discovery` in `config.json`) defaults to `true`. With the HA MQTT integration connected to the same broker, it creates 当前App, Playing, Profile and a Sleep button. The setting also shows the discovery prefix field. Turning it off retracts discovery messages registered for the configured broker, prefix and device ID. The state, availability and sleep command topics still work with any MQTT client.
 
-It also creates Battery, Battery state and External power entities. Diagnostic sensors report uptime, CPU temperature, data partition free space, operating system, kernel, Launcher and MQTT service versions. Each entity becomes unavailable independently when its measurement cannot be read.
+It also creates Battery, Battery state and External power entities. Diagnostic sensors report boot time, CPU temperature, data partition free space, operating system, kernel, Launcher and MQTT service versions. Each entity becomes unavailable independently when its measurement cannot be read.
 
 With the default prefixes:
 
@@ -71,7 +75,7 @@ The same state message contains these device fields. Missing readings are JSON `
 | `battery.percent` | Battery charge, 0–100% |
 | `battery.state` | `charging`, `discharging`, `full` or `plugged` (external power without active charging) |
 | `battery.external_power` | Whether the handheld is externally powered |
-| `diagnostics.uptime_seconds` | Time since boot in seconds |
+| `diagnostics.boot_time` | Kernel boot time as an RFC 3339 UTC timestamp |
 | `diagnostics.cpu_temperature_c` | Highest readable CPU/SoC thermal zone temperature in °C |
 | `diagnostics.data_free_bytes`, `diagnostics.data_total_bytes` | Available and total data partition bytes |
 | `diagnostics.os_name` | Operating system display name from `os-release` |
@@ -80,6 +84,8 @@ The same state message contains these device fields. Missing readings are JSON `
 | `diagnostics.service_version` | Running MQTT service version |
 
 Battery readings exclude peripheral batteries. Charging detection accounts for RK817's `Not charging` status while current flows into the battery. Device readings refresh with the state message, about every 2 seconds, and remain independent of foreground app detection. Drivers without the relevant interfaces leave the corresponding sensors unavailable. Device diagnostics are read-only.
+
+Boot time comes from the kernel's `btime` entry in `/proc/stat`. Home Assistant receives a timestamp sensor and can calculate elapsed time from it.
 
 The Playing entity carries the profile ID as an attribute. `home-assistant.example.yaml` creates a per-child binary sensor and a `history_stats` sensor for today's combined app and game time. Replace its example entity/profile IDs with the actual ones from HA and `gizlet profile list`. Enable HA Recorder for these entities. HA cannot reconstruct activity while HA or MQTT was offline.
 

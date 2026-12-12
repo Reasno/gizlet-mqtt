@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Missing measurements remain JSON null, independently of the app observer.
@@ -16,7 +17,7 @@ type Battery struct {
 }
 
 type Diagnostics struct {
-	UptimeSeconds   *float64 `json:"uptime_seconds"`
+	BootTime        *string  `json:"boot_time"`
 	CPUTemperature  *float64 `json:"cpu_temperature_c"`
 	DataFreeBytes   *uint64  `json:"data_free_bytes"`
 	DataTotalBytes  *uint64  `json:"data_total_bytes"`
@@ -124,10 +125,16 @@ func observeBattery(root string) Battery {
 func observeDiagnostics(paths Paths) Diagnostics {
 	var result Diagnostics
 	if paths.ProcDir != "" {
-		if text, ok := readText(filepath.Join(paths.ProcDir, "uptime")); ok {
-			if fields := strings.Fields(text); len(fields) > 0 {
-				if value, valid := finiteNumber(fields[0]); valid && value >= 0 {
-					result.UptimeSeconds = &value
+		if text, ok := readText(filepath.Join(paths.ProcDir, "stat")); ok {
+			for _, line := range strings.Split(text, "\n") {
+				fields := strings.Fields(line)
+				if len(fields) == 2 && fields[0] == "btime" {
+					if seconds, err := strconv.ParseInt(fields[1], 10, 64); err == nil &&
+						seconds > 0 && seconds <= 253402300799 {
+						stamp := time.Unix(seconds, 0).UTC().Format(time.RFC3339)
+						result.BootTime = &stamp
+					}
+					break
 				}
 			}
 		}

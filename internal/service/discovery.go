@@ -22,6 +22,10 @@ func retiredWiFiDiscoveryTopic(c Config) string {
 	return fmt.Sprintf("%s/sensor/%s/wifi_signal/config", c.DiscoveryPrefix, c.DeviceID)
 }
 
+func retiredUptimeDiscoveryTopic(c Config) string {
+	return fmt.Sprintf("%s/sensor/%s/uptime/config", c.DiscoveryPrefix, c.DeviceID)
+}
+
 func Discovery(c Config, version string) []Publication {
 	base := BaseTopic(c)
 	device := map[string]any{
@@ -62,6 +66,9 @@ func Discovery(c Config, version string) []Publication {
 				"json_attributes_template": "{{ {'app_id': value_json.app_id, 'detection': value_json.detection} | tojson }}"}),
 	}
 	entities = append(entities,
+		makeEntity("sensor", "boot_time", "Boot time", "{{ value_json.diagnostics.boot_time }}",
+			"diagnostics.boot_time is not none", map[string]any{
+				"device_class": "timestamp", "entity_category": "diagnostic"}),
 		makeEntity("sensor", "battery", "Battery", "{{ value_json.battery.percent }}",
 			"battery.percent is not none", map[string]any{
 				"device_class": "battery", "unit_of_measurement": "%", "state_class": "measurement"}),
@@ -76,7 +83,6 @@ func Discovery(c Config, version string) []Publication {
 	for _, sensor := range []struct {
 		key, name, field, unit, class, stateClass string
 	}{
-		{"uptime", "Uptime", "uptime_seconds", "s", "duration", "measurement"},
 		{"cpu_temperature", "CPU temperature", "cpu_temperature_c", "°C", "temperature", "measurement"},
 		{"data_free", "Data free space", "data_free_bytes", "B", "data_size", "measurement"},
 		{"os", "Operating system", "os_name", "", "", ""},

@@ -51,3 +51,20 @@ func TestConfigValidation(t *testing.T) {
 		t.Fatal("wildcard accepted")
 	}
 }
+
+func TestBrokerPortRange(t *testing.T) {
+	for _, port := range []string{"0", "65536", "999999999999999999999999999999"} {
+		c := DefaultConfig()
+		c.Broker = "tcp://example.invalid:" + port
+		if c.Validate() == nil {
+			t.Fatalf("accepted invalid TCP port %s", port)
+		}
+	}
+	for _, port := range []string{"1", "1883", "65535"} {
+		c := DefaultConfig()
+		c.Broker = "ssl://example.invalid:" + port
+		if err := c.Validate(); err != nil {
+			t.Fatalf("rejected valid TCP port %s: %v", port, err)
+		}
+	}
+}

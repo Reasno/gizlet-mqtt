@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -63,6 +64,10 @@ func (c Config) Validate() error {
 		if err != nil || u == nil || (u.Scheme != "tcp" && u.Scheme != "ssl" && u.Scheme != "tls") ||
 			u.Hostname() == "" || u.Port() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 			return errors.New("broker must be tcp://HOST:PORT or ssl://HOST:PORT, without credentials or a path")
+		}
+		port, err := strconv.Atoi(u.Port())
+		if err != nil || port < 1 || port > 65535 {
+			return errors.New("broker port must be between 1 and 65535")
 		}
 	}
 	if !safeID.MatchString(c.DeviceID) {

@@ -15,7 +15,7 @@ import (
 	"gizlet-ha-mqtt/internal/service"
 )
 
-var version = "0.1.7"
+var version = "0.1.8"
 
 func stateDir() string {
 	if dir := os.Getenv("GIZLET_STATE_DIR"); dir != "" {

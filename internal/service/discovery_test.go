@@ -47,7 +47,8 @@ func TestDiscoveryAvailabilityAndStableIdentity(t *testing.T) {
 		if strings.Contains(p.Topic, "0123456789abcdef") {
 			t.Fatal("discovery identity must be per device, not profile")
 		}
-		if p.Topic == retiredGameDiscoveryTopic(c) || p.Topic == retiredWiFiDiscoveryTopic(c) {
+		if p.Topic == retiredGameDiscoveryTopic(c) || p.Topic == retiredWiFiDiscoveryTopic(c) ||
+			p.Topic == retiredUptimeDiscoveryTopic(c) {
 			t.Fatal("removed sensors must not be advertised")
 		}
 		if id == c.DeviceID+"_foreground_app" &&
@@ -71,11 +72,22 @@ func TestDiscoveryAvailabilityAndStableIdentity(t *testing.T) {
 				!strings.Contains(tmpl, "is not none")) {
 			t.Fatal("diagnostic availability must depend on its own measurement")
 		}
+		if id == c.DeviceID+"_boot_time" {
+			if v["device_class"] != "timestamp" || !strings.Contains(v["value_template"].(string), "diagnostics.boot_time") {
+				t.Fatal("boot time must be a timestamp sensor")
+			}
+			if _, exists := v["unit_of_measurement"]; exists {
+				t.Fatal("timestamp must not carry a duration unit")
+			}
+			if _, exists := v["state_class"]; exists {
+				t.Fatal("timestamp must not carry a numeric state class")
+			}
+		}
 	}
 	if !ids[c.DeviceID+"_foreground_app"] {
 		t.Fatal("missing foreground app sensor")
 	}
-	for _, key := range []string{"battery", "battery_state", "external_power", "uptime",
+	for _, key := range []string{"battery", "battery_state", "external_power", "boot_time",
 		"cpu_temperature", "data_free", "os", "kernel_version", "launcher_version", "service_version"} {
 		if !ids[c.DeviceID+"_"+key] {
 			t.Fatalf("missing telemetry entity: %s", key)

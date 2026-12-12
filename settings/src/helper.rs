@@ -12,6 +12,7 @@ const TIMEOUT: Duration = Duration::from_secs(25);
 
 /// A run's outcome: why the action failed, if it did, and the page after it.
 pub struct Done {
+    pub action: Option<Action>,
     pub failed: Option<String>,
     pub page: Result<Page, String>,
 }
@@ -84,9 +85,13 @@ fn run(helper: &Path, args: &[&str]) -> Result<String, String> {
 pub fn start(helper: PathBuf, action: Option<Action>) -> Receiver<Done> {
     let (send, done) = mpsc::channel();
     std::thread::spawn(move || {
-        let failed = action.and_then(|a| run(&helper, &a.args()).err());
+        let failed = action.as_ref().and_then(|a| run(&helper, &a.args()).err());
         let page = run(&helper, &["show"]).and_then(|text| Page::parse(&text));
-        let _ = send.send(Done { failed, page });
+        let _ = send.send(Done {
+            action,
+            failed,
+            page,
+        });
     });
     done
 }
