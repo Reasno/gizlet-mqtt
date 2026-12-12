@@ -9,7 +9,7 @@ import (
 func TestDiscoveryAvailabilityAndStableIdentity(t *testing.T) {
 	c := DefaultConfig()
 	pub := Discovery(c, "0.1.0")
-	if len(pub) != 4 {
+	if len(pub) != 14 {
 		t.Fatal(len(pub))
 	}
 	ids := map[string]bool{}
@@ -47,8 +47,8 @@ func TestDiscoveryAvailabilityAndStableIdentity(t *testing.T) {
 		if strings.Contains(p.Topic, "0123456789abcdef") {
 			t.Fatal("discovery identity must be per device, not profile")
 		}
-		if p.Topic == retiredGameDiscoveryTopic(c) {
-			t.Fatal("separate game sensor must not be advertised")
+		if p.Topic == retiredGameDiscoveryTopic(c) || p.Topic == retiredWiFiDiscoveryTopic(c) {
+			t.Fatal("removed sensors must not be advertised")
 		}
 		if id == c.DeviceID+"_foreground_app" &&
 			(v["name"] != "当前App" ||
@@ -57,8 +57,28 @@ func TestDiscoveryAvailabilityAndStableIdentity(t *testing.T) {
 				!strings.Contains(tmpl, "observation_available")) {
 			t.Fatal("foreground sensor is not bound to app telemetry")
 		}
+		if id == c.DeviceID+"_battery" &&
+			(v["device_class"] != "battery" || v["unit_of_measurement"] != "%" ||
+				!strings.Contains(tmpl, "battery.percent is not none")) {
+			t.Fatal("battery must distinguish unknown from zero charge")
+		}
+		if id == c.DeviceID+"_external_power" &&
+			(v["device_class"] != "plug" || !strings.Contains(tmpl, "external_power is not none")) {
+			t.Fatal("external power must distinguish unknown from unplugged")
+		}
+		if strings.Contains(tmpl, "diagnostics.") &&
+			(v["entity_category"] != "diagnostic" || strings.Contains(tmpl, "observation_available") ||
+				!strings.Contains(tmpl, "is not none")) {
+			t.Fatal("diagnostic availability must depend on its own measurement")
+		}
 	}
 	if !ids[c.DeviceID+"_foreground_app"] {
 		t.Fatal("missing foreground app sensor")
+	}
+	for _, key := range []string{"battery", "battery_state", "external_power", "uptime",
+		"cpu_temperature", "data_free", "os", "kernel_version", "launcher_version", "service_version"} {
+		if !ids[c.DeviceID+"_"+key] {
+			t.Fatalf("missing telemetry entity: %s", key)
+		}
 	}
 }

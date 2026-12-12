@@ -13,12 +13,18 @@ import (
 )
 
 type Paths struct {
-	ProfileID  string
-	ProfileDir string
-	AppsDir    string
-	CgroupDir  string
-	ProcDir    string
-	Background string
+	ProfileID       string
+	ProfileDir      string
+	AppsDir         string
+	CgroupDir       string
+	ProcDir         string
+	Background      string
+	PowerSupplyDir  string
+	ThermalDir      string
+	OSRelease       string
+	KernelRelease   string
+	LauncherRelease string
+	DataDir         string
 }
 
 func SystemPaths() Paths {
@@ -26,19 +32,25 @@ func SystemPaths() Paths {
 		ProfileID: "/run/gizlet/profile.id", ProfileDir: "/run/gizlet/profile",
 		AppsDir: "/data/device/packages/apps", CgroupDir: "/sys/fs/cgroup/system.slice",
 		ProcDir: "/proc", Background: "/run/gizlet/system-ui/background",
+		PowerSupplyDir: "/sys/class/power_supply", ThermalDir: "/sys/class/thermal",
+		OSRelease:     "/etc/os-release",
+		KernelRelease: "/proc/sys/kernel/osrelease", LauncherRelease: "/run/gizlet-launcher-release",
+		DataDir: "/data",
 	}
 }
 
 type State struct {
-	ProfileID            string `json:"profile_id"`
-	ProfileName          string `json:"profile_name"`
-	ProfileAvailable     bool   `json:"profile_available"`
-	Playing              bool   `json:"playing"`
-	AppID                string `json:"app_id"`
-	AppName              string `json:"app_name"`
-	ObservationAvailable bool   `json:"observation_available"`
-	Detection            string `json:"detection"`
-	ObservedAt           string `json:"observed_at"`
+	ProfileID            string      `json:"profile_id"`
+	ProfileName          string      `json:"profile_name"`
+	ProfileAvailable     bool        `json:"profile_available"`
+	Playing              bool        `json:"playing"`
+	AppID                string      `json:"app_id"`
+	AppName              string      `json:"app_name"`
+	ObservationAvailable bool        `json:"observation_available"`
+	Detection            string      `json:"detection"`
+	ObservedAt           string      `json:"observed_at"`
+	Battery              Battery     `json:"battery"`
+	Diagnostics          Diagnostics `json:"diagnostics"`
 }
 
 type manifest struct {
@@ -81,16 +93,22 @@ type candidate struct {
 
 func Observe(paths Paths, config Config, lang string, now time.Time) State {
 	s := State{Detection: "scope_estimate", ObservedAt: now.UTC().Format(time.RFC3339)}
+	s.Battery = observeBattery(paths.PowerSupplyDir)
+	s.Diagnostics = observeDiagnostics(paths)
 	if data, err := os.ReadFile(paths.ProfileID); err == nil {
 		id := strings.TrimSpace(string(data))
 		if profileID.MatchString(id) {
 			s.ProfileID, s.ProfileAvailable = id, true
 			s.ProfileName = id
 			if data, err := os.ReadFile(filepath.Join(paths.ProfileDir, "profile.ini")); err == nil {
+				s.ProfileName = "Default"
 				for _, line := range strings.Split(string(data), "\n") {
 					key, value, ok := strings.Cut(line, "=")
-					if ok && strings.TrimSpace(key) == "name" && strings.TrimSpace(value) != "" {
+					if ok && strings.TrimSpace(key) == "name" {
 						s.ProfileName = strings.TrimSpace(value)
+						if s.ProfileName == "" {
+							s.ProfileName = "Default"
+						}
 					}
 				}
 			}

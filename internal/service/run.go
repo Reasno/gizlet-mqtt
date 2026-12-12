@@ -103,9 +103,11 @@ func Run(ctx context.Context, configPath, runtimeDir, version string, paths Path
 				return err
 			}
 		}
-		// An empty retained message removes the separate game entity in HA.
-		if err := wait(client.Publish(retiredGameDiscoveryTopic(current), 1, true, "")); err != nil {
-			log.Printf("Could not clear retired game discovery: %v", err)
+		// Empty retained messages withdraw entities no longer advertised.
+		for _, topic := range []string{retiredGameDiscoveryTopic(current), retiredWiFiDiscoveryTopic(current)} {
+			if err := wait(client.Publish(topic, 1, true, "")); err != nil {
+				log.Printf("Could not clear removed discovery: %v", err)
+			}
 		}
 		if !current.HAAutoDiscovery {
 			if err := os.Remove(registrationPath); err != nil && !os.IsNotExist(err) {
@@ -126,6 +128,7 @@ func Run(ctx context.Context, configPath, runtimeDir, version string, paths Path
 		}
 		lang := LoadLauncherLanguage(filepath.Dir(configPath))
 		state := Observe(paths, current, lang, time.Now())
+		state.Diagnostics.ServiceVersion = version
 		data, _ := json.Marshal(state)
 		if err := wait(client.Publish(BaseTopic(current)+"/state", 1, true, data)); err != nil {
 			return err

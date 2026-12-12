@@ -18,6 +18,10 @@ func retiredGameDiscoveryTopic(c Config) string {
 	return fmt.Sprintf("%s/sensor/%s/game_app/config", c.DiscoveryPrefix, c.DeviceID)
 }
 
+func retiredWiFiDiscoveryTopic(c Config) string {
+	return fmt.Sprintf("%s/sensor/%s/wifi_signal/config", c.DiscoveryPrefix, c.DeviceID)
+}
+
 func Discovery(c Config, version string) []Publication {
 	base := BaseTopic(c)
 	device := map[string]any{
@@ -56,6 +60,39 @@ func Discovery(c Config, version string) []Publication {
 			"observation_available", map[string]any{"icon": "mdi:application-outline",
 				"json_attributes_topic":    base + "/state",
 				"json_attributes_template": "{{ {'app_id': value_json.app_id, 'detection': value_json.detection} | tojson }}"}),
+	}
+	entities = append(entities,
+		makeEntity("sensor", "battery", "Battery", "{{ value_json.battery.percent }}",
+			"battery.percent is not none", map[string]any{
+				"device_class": "battery", "unit_of_measurement": "%", "state_class": "measurement"}),
+		makeEntity("sensor", "battery_state", "Battery state", "{{ value_json.battery.state }}",
+			"battery.state is not none", map[string]any{
+				"device_class": "enum", "options": []string{"charging", "discharging", "full", "plugged"},
+				"icon": "mdi:battery-charging"}),
+		makeEntity("binary_sensor", "external_power", "External power",
+			"{{ 'ON' if value_json.battery.external_power else 'OFF' }}",
+			"battery.external_power is not none", map[string]any{"device_class": "plug"}),
+	)
+	for _, sensor := range []struct {
+		key, name, field, unit, class, stateClass string
+	}{
+		{"uptime", "Uptime", "uptime_seconds", "s", "duration", "measurement"},
+		{"cpu_temperature", "CPU temperature", "cpu_temperature_c", "°C", "temperature", "measurement"},
+		{"data_free", "Data free space", "data_free_bytes", "B", "data_size", "measurement"},
+		{"os", "Operating system", "os_name", "", "", ""},
+		{"kernel_version", "Kernel version", "kernel_version", "", "", ""},
+		{"launcher_version", "Launcher version", "launcher_version", "", "", ""},
+		{"service_version", "MQTT service version", "service_version", "", "", ""},
+	} {
+		extra := map[string]any{"entity_category": "diagnostic"}
+		if sensor.unit != "" {
+			extra["unit_of_measurement"] = sensor.unit
+			extra["device_class"] = sensor.class
+			extra["state_class"] = sensor.stateClass
+		}
+		entities = append(entities, makeEntity("sensor", sensor.key, sensor.name,
+			"{{ value_json.diagnostics."+sensor.field+" }}",
+			"diagnostics."+sensor.field+" is not none", extra))
 	}
 	// Buttons have no state_topic or expire_after. Use the heartbeat's timestamp
 	// alongside the LWT so a sleeping device cannot be controlled from stale data.

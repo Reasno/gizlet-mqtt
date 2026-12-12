@@ -15,7 +15,7 @@ import (
 	"gizlet-ha-mqtt/internal/service"
 )
 
-var version = "0.1.6"
+var version = "0.1.7"
 
 func stateDir() string {
 	if dir := os.Getenv("GIZLET_STATE_DIR"); dir != "" {
@@ -51,7 +51,9 @@ func main() {
 			log.Fatal(err)
 		}
 		lang := service.LoadLauncherLanguage(filepath.Dir(*config))
-		_ = json.NewEncoder(os.Stdout).Encode(service.Observe(service.SystemPaths(), cfg, lang, time.Now()))
+		state := service.Observe(service.SystemPaths(), cfg, lang, time.Now())
+		state.Diagnostics.ServiceVersion = version
+		_ = json.NewEncoder(os.Stdout).Encode(state)
 		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

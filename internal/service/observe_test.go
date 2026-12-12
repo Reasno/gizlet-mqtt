@@ -22,9 +22,12 @@ func put(t *testing.T, path, text string) {
 func fixture(t *testing.T) Paths {
 	t.Helper()
 	root := t.TempDir()
-	p := Paths{filepath.Join(root, "profile.id"), filepath.Join(root, "profile"),
-		filepath.Join(root, "apps"), filepath.Join(root, "cgroups"), filepath.Join(root, "proc"),
-		filepath.Join(root, "background")}
+	p := Paths{ProfileID: filepath.Join(root, "profile.id"), ProfileDir: filepath.Join(root, "profile"),
+		AppsDir: filepath.Join(root, "apps"), CgroupDir: filepath.Join(root, "cgroups"), ProcDir: filepath.Join(root, "proc"),
+		Background: filepath.Join(root, "background"), PowerSupplyDir: filepath.Join(root, "power"),
+		ThermalDir: filepath.Join(root, "thermal"),
+		OSRelease:  filepath.Join(root, "os-release"), KernelRelease: filepath.Join(root, "kernel"),
+		LauncherRelease: filepath.Join(root, "launcher"), DataDir: root}
 	put(t, p.ProfileID, "0123456789abcdef\n")
 	put(t, filepath.Join(p.ProfileDir, "profile.ini"), "name = 孩子\ncreated = 0\n")
 	if err := os.MkdirAll(p.CgroupDir, 0o700); err != nil {

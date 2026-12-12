@@ -1,11 +1,12 @@
 id = "io.gizlet.ha-mqtt"
 name = "Gizlet MQTT"
-version = "0.1.6"
+version = "0.1.7"
 kind = "service"
-description = "Publish the current app, active profile and device availability over MQTT, and request sleep remotely."
+description = "MQTT telemetry and remote sleep for Gizlet OS, with Home Assistant auto discovery enabled by default."
 subcategories = ["network"]
 color = "#173455"
 icon = "store/icon.png"
+screenshots = ["store/screenshots/home-assistant.png"]
 license = "MIT"
 runtime = 1
 
@@ -13,7 +14,7 @@ runtime = 1
 zh-CN = "Gizlet MQTT"
 
 [descriptions]
-zh-CN = "通过 MQTT 上报当前应用、用户档案及设备在线状态，并支持远程休眠。"
+zh-CN = "通过 MQTT 上报应用、用户档案、电池和设备诊断数据，支持远程休眠及 Home Assistant 自动发现，默认开启。"
 
 [about]
 en = "store/about.en.md"

@@ -1,6 +1,6 @@
 # Gizlet MQTT
 
-A Gizlet OS background service that reports the current app or game, active profile and device availability over MQTT, and accepts remote sleep requests. Home Assistant discovery is optional and enabled by default.
+A Gizlet OS background service that reports the current app or game, active profile, battery and device diagnostics over MQTT, and accepts remote sleep requests. Home Assistant discovery is optional and enabled by default.
 
 Package ID: `io.gizlet.ha-mqtt`. Target: ARM64 Gizlet OS, tier `lite`. Configure it from the Launcher using its controller-friendly settings page.
 
@@ -27,6 +27,8 @@ The default device ID derives from the board serial, machine ID or hostname. Set
 ## MQTT and Home Assistant
 
 **HA auto discovery** (`ha_auto_discovery` in `config.json`) defaults to `true`. With the HA MQTT integration connected to the same broker, it creates 当前App, Playing, Profile and a Sleep button. The setting also shows the discovery prefix field. Turning it off retracts discovery messages registered for the configured broker, prefix and device ID. The state, availability and sleep command topics still work with any MQTT client.
+
+It also creates Battery, Battery state and External power entities. Diagnostic sensors report uptime, CPU temperature, data partition free space, operating system, kernel, Launcher and MQTT service versions. Each entity becomes unavailable independently when its measurement cannot be read.
 
 With the default prefixes:
 
@@ -59,6 +61,25 @@ Example state:
 With auto discovery enabled, the service publishes discovery on every broker connection and on HA's `online` birth message at `<discovery_prefix>/status`. Service exit publishes offline. HA expires observations after 30 seconds; a timestamp check rejects stale retained observations replayed at HA startup. Keep the handheld and HA clocks synchronized.
 
 Playing is `on` while a regular app or game is detected in the foreground, and `off` at the idle Launcher. The 当前App sensor shows `app_name`, or `Idle` at the Launcher. The service uses the manifest's name for the synchronized Gizlet language, then its default name, then the package ID. The `app_id` attribute identifies the package independently of the displayed name.
+
+Profile shows the OS profile name, or `Default` for an unnamed profile. The stable ID remains in `profile_id`. A `profile_names` entry overrides the displayed name; unreadable profile metadata falls back to the ID.
+
+The same state message contains these device fields. Missing readings are JSON `null`, never zero or false:
+
+| Field | Meaning |
+| --- | --- |
+| `battery.percent` | Battery charge, 0–100% |
+| `battery.state` | `charging`, `discharging`, `full` or `plugged` (external power without active charging) |
+| `battery.external_power` | Whether the handheld is externally powered |
+| `diagnostics.uptime_seconds` | Time since boot in seconds |
+| `diagnostics.cpu_temperature_c` | Highest readable CPU/SoC thermal zone temperature in °C |
+| `diagnostics.data_free_bytes`, `diagnostics.data_total_bytes` | Available and total data partition bytes |
+| `diagnostics.os_name` | Operating system display name from `os-release` |
+| `diagnostics.kernel_version` | Running kernel version |
+| `diagnostics.launcher_version` | Running Launcher version from its published release marker, when present |
+| `diagnostics.service_version` | Running MQTT service version |
+
+Battery readings exclude peripheral batteries. Charging detection accounts for RK817's `Not charging` status while current flows into the battery. Device readings refresh with the state message, about every 2 seconds, and remain independent of foreground app detection. Drivers without the relevant interfaces leave the corresponding sensors unavailable. Device diagnostics are read-only.
 
 The Playing entity carries the profile ID as an attribute. `home-assistant.example.yaml` creates a per-child binary sensor and a `history_stats` sensor for today's combined app and game time. Replace its example entity/profile IDs with the actual ones from HA and `gizlet profile list`. Enable HA Recorder for these entities. HA cannot reconstruct activity while HA or MQTT was offline.
 

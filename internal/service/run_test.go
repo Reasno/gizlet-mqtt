@@ -36,6 +36,10 @@ func TestMQTTIntegration(t *testing.T) {
 	}
 	defer func() { _ = broker.Process.Kill(); _ = broker.Wait() }()
 	p := fixture(t)
+	put(t, filepath.Join(p.PowerSupplyDir, "battery", "type"), "Battery")
+	put(t, filepath.Join(p.PowerSupplyDir, "battery", "capacity"), "86")
+	put(t, filepath.Join(p.PowerSupplyDir, "battery", "status"), "Discharging")
+	put(t, filepath.Join(p.ProcDir, "uptime"), "1200.5 2000.0")
 	c := DefaultConfig()
 	c.Broker, c.DeviceID = fmt.Sprintf("tcp://127.0.0.1:%d", port), "integration"
 	configPath := filepath.Join(t.TempDir(), "config.json")
@@ -75,6 +79,11 @@ func TestMQTTIntegration(t *testing.T) {
 	token = observer.Publish(retired, 1, true, `{"name":"Game app"}`)
 	if !token.WaitTimeout(time.Second) || token.Error() != nil {
 		t.Fatal("legacy discovery setup failed")
+	}
+	retiredWiFi := retiredWiFiDiscoveryTopic(c)
+	token = observer.Publish(retiredWiFi, 1, true, `{"name":"Wi-Fi signal"}`)
+	if !token.WaitTimeout(time.Second) || token.Error() != nil {
+		t.Fatal("removed Wi-Fi discovery setup failed")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -117,16 +126,26 @@ func TestMQTTIntegration(t *testing.T) {
 	}
 	discovered := map[string]bool{}
 	retiredCleared := false
+	retiredWiFiCleared := false
 	await(func(pub Publication) bool {
 		if pub.Topic == retired {
 			retiredCleared = len(pub.Payload) == 0
+		} else if pub.Topic == retiredWiFi {
+			retiredWiFiCleared = len(pub.Payload) == 0
 		} else if strings.HasSuffix(pub.Topic, "/config") {
 			discovered[pub.Topic] = true
 		}
-		return len(discovered) == 4 && retiredCleared
+		return len(discovered) == len(Discovery(c, "test")) && retiredCleared && retiredWiFiCleared
 	})
 	await(func(pub Publication) bool {
 		return pub.Topic == BaseTopic(c)+"/availability" && string(pub.Payload) == "online"
+	})
+	await(func(pub Publication) bool {
+		var s State
+		return pub.Topic == BaseTopic(c)+"/state" && json.Unmarshal(pub.Payload, &s) == nil &&
+			s.Battery.Percent != nil && *s.Battery.Percent == 86 &&
+			s.Diagnostics.UptimeSeconds != nil && *s.Diagnostics.UptimeSeconds == 1200.5 &&
+			s.Diagnostics.ServiceVersion == "test"
 	})
 	select {
 	case line := <-sleepLines:
@@ -178,7 +197,7 @@ func TestMQTTIntegration(t *testing.T) {
 	})
 	// HA restarts: its birth message triggers discovery and a fresh state.
 	observer.Publish(c.DiscoveryPrefix+"/status", 1, false, "online").WaitTimeout(time.Second)
-	await(func(pub Publication) bool { return pub.Topic != retired && strings.HasSuffix(pub.Topic, "/config") })
+	await(func(pub Publication) bool { return len(pub.Payload) != 0 && strings.HasSuffix(pub.Topic, "/config") })
 	// A switch in the mounted profile is reflected without creating new devices.
 	put(t, p.ProfileID, "fedcba9876543210")
 	put(t, filepath.Join(p.ProfileDir, "profile.ini"), "name = Sister")
