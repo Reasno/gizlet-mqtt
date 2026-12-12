@@ -1,0 +1,60 @@
+name: Gizlet CI and Store Release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: store-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  package:
+    name: Test and package (Gizlet OS)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_TARGET_DIR: /tmp/gizlet-ha-mqtt-cargo
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: gizlet/.github/.github/actions/version@latest
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.3'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto squashfs-tools cmake libclang-dev xorg-dev libgl1-mesa-dev python3-venv
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt --target aarch64-unknown-linux-gnu
+          echo "RUSTUP_TOOLCHAIN=1.100.1" >> "$GITHUB_ENV"
+          python3 -m venv /tmp/zig-tools
+          /tmp/zig-tools/bin/pip install ziglang==0.13.0
+          echo "ZIG=$(/tmp/zig-tools/bin/python -c 'import ziglang; print(ziglang.__path__[0]+"/zig")')" >> "$GITHUB_ENV"
+      - run: ./scripts/dev.sh package
+      - run: ./scripts/dev.sh test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gizlet-packages
+          path: dist/*.gzl
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: package
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main'))
+    permissions:
+      contents: write
+      id-token: write
+    uses: gizlet/.github/.github/workflows/store-channels.yml@latest

@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Zig linker adapter for the Gizlet Runtime 1 raylib settings program."""
+import os
+import sys
+
+args = []
+for arg in sys.argv[1:]:
+    if arg == "-lgcc_s":
+        args.append("-lunwind")
+    elif arg in ("-Wl,--fix-cortex-a53-843419", "-Wl,-O1") or arg.startswith("--target="):
+        continue
+    else:
+        args.append(arg)
+zig = os.environ.get("ZIG", "zig")
+os.execvp(zig, [zig, "cc", "-target", "aarch64-linux-gnu.2.36", "-Wl,--allow-shlib-undefined", *args])

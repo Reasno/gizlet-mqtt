@@ -1,0 +1,11 @@
+{
+  "broker": "ssl://broker.example.invalid:8883",
+  "username": "example_user",
+  "password": "",
+  "device_id": "example_handheld",
+  "device_name": "Example handheld",
+  "ha_auto_discovery": true,
+  "discovery_prefix": "homeassistant",
+  "topic_prefix": "gizlet",
+  "profile_names": {}
+}

@@ -1,0 +1,24 @@
+# Merge into configuration.yaml, or use an HA package.
+# Replace binary_sensor.example_handheld_playing and REPLACE_WITH_PROFILE_ID.
+template:
+  - binary_sensor:
+      - name: "Example profile playing"
+        unique_id: gizlet_example_profile_playing
+        availability: >
+          {{ states('binary_sensor.example_handheld_playing') in ['on', 'off'] }}
+        state: >
+          {{ is_state('binary_sensor.example_handheld_playing', 'on')
+             and state_attr('binary_sensor.example_handheld_playing', 'profile_id')
+                 == 'REPLACE_WITH_PROFILE_ID' }}
+
+sensor:
+  - platform: history_stats
+    name: "Example profile play time today"
+    entity_id: binary_sensor.example_profile_playing
+    state: "on"
+    type: time
+    start: "{{ today_at('00:00') }}"
+    end: "{{ now() }}"
+
+# HA Recorder must retain both the discovered and template binary sensors.
+# history_stats reports hours; multiply by 60 in a template for minutes.

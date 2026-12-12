@@ -1,0 +1,26 @@
+id = "io.gizlet.ha-mqtt"
+name = "Gizlet MQTT"
+version = "0.1.6"
+kind = "service"
+description = "Publish the current app, active profile and device availability over MQTT, and request sleep remotely."
+subcategories = ["network"]
+color = "#173455"
+icon = "store/icon.png"
+license = "MIT"
+runtime = 1
+
+[names]
+zh-CN = "Gizlet MQTT"
+
+[descriptions]
+zh-CN = "通过 MQTT 上报当前应用、用户档案及设备在线状态，并支持远程休眠。"
+
+[about]
+en = "store/about.en.md"
+zh-CN = "store/about.zh-CN.md"
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/ha-mqtt"
+settings = "bin/ha-mqtt-settings"
